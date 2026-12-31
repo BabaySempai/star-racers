@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STAR RACERS // CANYON RUN</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23241b17'/%3E%3Cpolygon points='32,8 52,52 32,42 12,52' fill='%23f0ab56'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="damage-flash"></div>
+  <div id="target-layer"></div>
+
+  <div id="waypoint-marker" class="waypoint-marker hidden">
+    <div class="wp-diamond"></div>
+    <span id="wp-dist">0м</span>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="stat-card pos-card">
+        <span class="label">ПОЗИЦИЯ</span>
+        <span id="hud-pos" class="big-val">1<small>/7</small></span>
+      </div>
+      <div class="stat-card">
+        <span class="label">КРУГ</span>
+        <span id="hud-lap" class="med-val">1 / 2</span>
+      </div>
+      <div class="stat-card">
+        <span class="label">ВРЕМЯ</span>
+        <span id="hud-time" class="med-val">00:00.0</span>
+      </div>
+    </div>
+
+    <div class="hud-top-center">
+      <div id="event-banner" class="event-banner hidden"></div>
+      <div id="missile-alert" class="missile-alert hidden">! РАКЕТА НА ХВОСТЕ — [SPACE] БОЧКА !</div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="stat-card">
+        <span class="label">ОЧКИ</span>
+        <span id="hud-score" class="med-val">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="label">СБИТО</span>
+        <span id="hud-kills" class="med-val">0</span>
+      </div>
+    </div>
+
+    <div id="reticle" class="reticle">
+      <div class="reticle-ring"></div>
+      <div class="reticle-dot"></div>
+      <div id="hitmarker" class="hitmarker"></div>
+    </div>
+
+    <div class="hud-bottom-center">
+      <div class="hud-center-head">
+        <div class="ship-tag" id="hud-ship-name">STRIKER-07 // Автопушка</div>
+        <div class="hp-badge" id="hud-hp-status">ГОТОВ</div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-header">
+          <span>ЗДОРОВЬЕ / ЩИТ (HP)</span>
+          <span id="hud-shield-pct">125 / 125 (100%)</span>
+        </div>
+        <div class="bar-track hp-track"><div id="bar-shield" class="bar-fill shield"></div></div>
+      </div>
+      <div class="hud-sub-row">
+        <div class="bar-group boost-group">
+          <div class="bar-header">
+            <span>ФОРСАЖ [SHIFT]</span>
+            <span id="hud-boost-pct">100%</span>
+          </div>
+          <div class="bar-track"><div id="bar-boost" class="bar-fill boost"></div></div>
+        </div>
+        <div class="missiles-col">
+          <span class="missiles-label">РАКЕТЫ [ПКМ / Q]</span>
+          <div id="missile-pips" class="missile-pips"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <canvas id="minimap" width="166" height="166"></canvas>
+      <div class="mini-hint">[M] Музыка · [ESC] Пауза</div>
+    </div>
+  </div>
+
+  <div id="countdown" class="countdown hidden">3</div>
+
+  <!-- Hangar / Ship + Weapon Selection Menu -->
+  <div id="menu-overlay" class="hangar-overlay">
+    <div class="hangar-panel">
+      <div class="tag-line">RED RIFT CANYON // АНГАР ПИЛОТА</div>
+      <h1>STAR RACERS</h1>
+      <p class="subtitle">Собери билд: выбери корпус и подкласс вооружения. 2 круга, жёсткие соперники, 10с штраф за гибель.</p>
+
+      <div class="section-label">1. КОРПУС КОРАБЛЯ</div>
+      <div id="ship-selector" class="ship-list"></div>
+
+      <div class="section-label">2. ПОДКЛАСС ВООРУЖЕНИЯ</div>
+      <div id="weapon-selector" class="weapon-list"></div>
+
+      <div id="ship-details" class="ship-details">
+        <div class="details-head">
+          <div>
+            <h3 id="sel-name">STRIKER-07</h3>
+            <span id="sel-role" class="role-badge">Сбалансированный</span>
+          </div>
+        </div>
+        <p id="sel-desc" class="sel-desc"></p>
+        <p id="sel-weapon-desc" class="sel-weapon-desc"></p>
+        <div class="stats-bars">
+          <div class="stat-row"><span>Скорость</span><div class="s-track"><div id="stat-speed" class="s-fill"></div></div></div>
+          <div class="stat-row"><span>Манёвр</span><div class="s-track"><div id="stat-agility" class="s-fill"></div></div></div>
+          <div class="stat-row"><span>Броня / ХП</span><div class="s-track"><div id="stat-armor" class="s-fill"></div></div></div>
+          <div class="stat-row"><span>Огонь</span><div class="s-track"><div id="stat-fire" class="s-fill"></div></div></div>
+        </div>
+      </div>
+
+      <button id="btn-launch" class="btn-primary">ВЫЛЕТ В КАНЬОН</button>
+
+      <div class="controls-mini">
+        <span><b>Мышь</b> — курс и прицел</span>
+        <span><b>W / S</b> — тяга / тормоз</span>
+        <span><b>A / D</b> — стрейф и крен</span>
+        <span><b>Shift</b> — форсаж</span>
+        <span><b>Space</b> — бочка-уклонение</span>
+        <span><b>ЛКМ / ПКМ</b> — оружие / ракеты</span>
+      </div>
+    </div>
+    <div class="hangar-preview-note">3D-ОСМОТР СБОРКИ В КАНЬОНЕ</div>
+  </div>
+
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="menu-card small">
+      <h2>ПАУЗА</h2>
+      <p class="subtitle">Нажми «Продолжить», чтобы вернуть управление мышью</p>
+      <div class="mode-buttons">
+        <button id="btn-resume" class="btn-primary">ПРОДОЛЖИТЬ</button>
+        <button id="btn-to-hangar" class="btn-secondary">В АНГАР (СМЕНИТЬ БИЛД)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="finish-overlay" class="overlay hidden">
+    <div class="menu-card small">
+      <div class="tag-line">ФИНИШ В КАНЬОНЕ</div>
+      <h2 id="finish-place">1 МЕСТО!</h2>
+      <div class="finish-stats">
+        <div><span>Сборка</span><b id="fin-ship">STRIKER-07</b></div>
+        <div><span>Время заезда</span><b id="fin-time">00:00.0</b></div>
+        <div><span>Сбито соперников</span><b id="fin-kills">0</b></div>
+        <div><span>Итоговые очки</span><b id="fin-score">0</b></div>
+      </div>
+      <div class="mode-buttons">
+        <button id="btn-finish-restart" class="btn-primary">ЕЩЁ РАЗ</button>
+        <button id="btn-finish-hangar" class="btn-secondary">В АНГАР</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
